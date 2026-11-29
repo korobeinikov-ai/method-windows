@@ -5,7 +5,7 @@ import type { Figures, Limit } from '../types'
 
 // Та же строка, что stroka.py в терминале, только над полем ввода в приложении Claude:
 // компьютер и папка │ 🧠 модель · глубина │ чат │ 5ч · неделя │ справа ⚡ KOROBEINIKOV AI.
-// Только текст: подписи и цифры спокойным серым, модель — обычным; красным — лишь то, где пора действовать.
+// Только текст: подписи и цифры спокойным серым, модель и значки — обычным; красным — лишь то, где пора действовать.
 // Все цифры даёт сам Claude Code, ничего не угадываем. В терминале не рисуем: там своя строка.
 
 const figures = atom({ plugin: 'stroka', key: 'figures' } as const, null)
@@ -107,7 +107,7 @@ export const register: Register = on => {
     return (
       <Box flexDirection="row" flexWrap="nowrap" alignItems="center" gap="sm" width="100%">
         <Box flexShrink={1}>
-          <Text size="body" dimColor wrap="truncate-end">{`${icon} ${folder}`}</Text>
+          <Text size="body" wrap="truncate-end">{`${icon} `}<Text dimColor>{folder}</Text></Text>
         </Box>
         <Text size="body" dimColor>│</Text>
         <Box flexShrink={0}>
@@ -123,7 +123,7 @@ export const register: Register = on => {
         {week ? <Box flexShrink={0}><Text size="body" tabular {...look(week.hot)}>{week.text}</Text></Box> : null}
         <Box flexGrow={1} />
         <Box flexShrink={0}>
-          <Text size="body" dimColor>⚡ KOROBEINIKOV AI</Text>
+          <Text size="body">⚡ <Text dimColor>KOROBEINIKOV AI</Text></Text>
         </Box>
       </Box>
     )

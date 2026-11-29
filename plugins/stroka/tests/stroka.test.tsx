@@ -41,16 +41,20 @@ test('в приложении спокойная серая строка тек�
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
 
   const app = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  expect((await app.find({ type: 'Text', text: /kofeynya/ }))?.text).toBe('🖥️ kofeynya-zerno')
+  const place = await app.find({ type: 'Text', text: /kofeynya/ })
+  expect(place?.text).toBe('🖥️ kofeynya-zerno')
+  expect(place?.props.dimColor).toBeUndefined() // значок обычным цветом
+  expect((await app.find({ type: 'Text', text: /^kofeynya/ }))?.props.dimColor).toBe(true) // папка серым
   expect((await app.find({ type: 'Text', text: /Opus/ }))?.text).toBe('🧠 Opus 5.5')
   const chat = await app.find({ type: 'Text', text: /^чат/ })
   expect(chat?.text).toBe('чат 9%')
   expect(chat?.props.dimColor).toBe(true)
   expect((await app.find({ type: 'Text', text: /5ч/ }))?.props.dimColor).toBe(true)
   expect((await app.find({ type: 'Text', text: /неделя/ }))?.props.dimColor).toBe(true)
-  const brand = await app.find({ type: 'Text', text: /KOROBEINIKOV/ })
+  const brand = await app.find({ type: 'Text', text: /⚡/ })
   expect(brand?.text).toBe('⚡ KOROBEINIKOV AI')
-  expect(brand?.props.dimColor).toBe(true)
+  expect(brand?.props.dimColor).toBeUndefined() // молния обычным цветом
+  expect((await app.find({ type: 'Text', text: /^KOROBEINIKOV AI$/ }))?.props.dimColor).toBe(true) // надпись серым
   expect(await app.find({ type: 'Text', text: /новый/ })).toBeUndefined()
   await app.unmount()
 
