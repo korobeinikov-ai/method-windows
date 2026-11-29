@@ -4,7 +4,7 @@ import type { Register, SessionContextUsage, SessionRateLimit } from 'claude-cod
 import type { Figures, Limit } from '../types'
 
 // Та же строка, что stroka.py в терминале, только над полем ввода в приложении Claude:
-// компьютер и папка │ 🧠 модель · глубина │ чат │ 5ч · неделя │ справа ⚡ KOROBEINIKOV AI.
+// компьютер и папка │ 🧠 модель · глубина │ чат │ 5ч · неделя │ справа KOROBEINIKOV AI.
 // Только текст: подписи и цифры спокойным серым, модель и значки — обычным; красным — лишь то, где пора действовать.
 // Все цифры даёт сам Claude Code, ничего не угадываем. В терминале не рисуем: там своя строка.
 
@@ -123,7 +123,7 @@ export const register: Register = on => {
         {week ? <Box flexShrink={0}><Text size="body" tabular {...look(week.hot)}>{week.text}</Text></Box> : null}
         <Box flexGrow={1} />
         <Box flexShrink={0}>
-          <Text size="body">⚡ <Text dimColor>KOROBEINIKOV AI</Text></Text>
+          <Text size="body" dimColor>KOROBEINIKOV AI</Text>
         </Box>
       </Box>
     )

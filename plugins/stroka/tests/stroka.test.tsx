@@ -51,10 +51,9 @@ test('в приложении спокойная серая строка тек�
   expect(chat?.props.dimColor).toBe(true)
   expect((await app.find({ type: 'Text', text: /5ч/ }))?.props.dimColor).toBe(true)
   expect((await app.find({ type: 'Text', text: /неделя/ }))?.props.dimColor).toBe(true)
-  const brand = await app.find({ type: 'Text', text: /⚡/ })
-  expect(brand?.text).toBe('⚡ KOROBEINIKOV AI')
-  expect(brand?.props.dimColor).toBeUndefined() // молния обычным цветом
-  expect((await app.find({ type: 'Text', text: /^KOROBEINIKOV AI$/ }))?.props.dimColor).toBe(true) // надпись серым
+  const brand = await app.find({ type: 'Text', text: /KOROBEINIKOV/ })
+  expect(brand?.text).toBe('KOROBEINIKOV AI')
+  expect(brand?.props.dimColor).toBe(true)
   expect(await app.find({ type: 'Text', text: /новый/ })).toBeUndefined()
   await app.unmount()
 

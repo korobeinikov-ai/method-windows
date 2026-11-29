@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Строка внизу окна Claude Code: компьютер и папка │ 🧠 модель · глубина │ чат │ 5ч · неделя │ ⚡ KOROBEINIKOV AI.
+"""Строка внизу окна Claude Code: компьютер и папка │ 🧠 модель · глубина │ чат │ 5ч · неделя │ KOROBEINIKOV AI.
 
 Та же, что полоса над полем ввода в приложении (плагин stroka). Все цифры даёт сам Claude Code (JSON на входе),
 ничего не угадываем. Подписи и цифры тусклым цветом, значки — обычным, красным — лишь то, где пора действовать.
@@ -70,7 +70,7 @@ def line(d):
     if limits:
         parts.append(f" {DIM}·{RESET} ".join(limits))
 
-    parts.append(f"⚡ {DIM}KOROBEINIKOV AI{RESET}")
+    parts.append(f"{DIM}KOROBEINIKOV AI{RESET}")
     return f"  {DIM}│{RESET}  ".join(parts)
 
 
