@@ -1,7 +1,7 @@
 import type { ProcessRunResult } from 'claude-code'
 import { expect, test } from 'claude-code/testing'
 
-import { dots, isDesk } from '../hooks/register'
+import { isDesk } from '../hooks/register'
 
 const BAND = {
   plugin: 'stroka',
@@ -21,7 +21,7 @@ const HOUR = 3600_000
 const ran = (stdout: string, exitCode = 0): { value: ProcessRunResult } =>
   ({ value: { exitCode, stdout, stderr: exitCode ? 'нет' : '', isStdoutTruncated: false, isStderrTruncated: false } })
 
-test('в приложении полоса-капсулы, в самом терминале её нет', async ($, on) => {
+test('в приложении спокойная серая строка текстом, в самом терминале её нет', async ($, on) => {
   on('session.usage', () => ({
     value: {
       startedAt: 0,
@@ -41,13 +41,14 @@ test('в приложении полоса-капсулы, в самом тер�
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
 
   const app = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  expect((await app.find({ type: 'Svg' }))?.props.alt).toBe('настольный компьютер')
-  expect((await app.find({ type: 'Text', text: /kofeynya/ }))?.text).toBe('kofeynya-zerno')
-  expect((await app.find({ type: 'Text', text: /Opus/ }))?.text).toBe('Opus 5.5')
-  expect((await app.find({ type: 'Text', text: /^\d+%/ }))?.text).toBe('9%')
-  expect((await app.find({ type: 'Text', text: /5ч/ }))?.props.color).toBe('success')
-  expect((await app.find({ type: 'Text', text: /неделя/ }))?.props.color).toBe('warning')
-  expect((await app.find({ type: 'Link' }))?.props.href).toBe('https://www.instagram.com/korobeinikov.ai')
+  expect((await app.find({ type: 'Text', text: /kofeynya/ }))?.text).toBe('🖥️ kofeynya-zerno')
+  expect((await app.find({ type: 'Text', text: /Opus/ }))?.text).toBe('🧠 Opus 5.5')
+  const chat = await app.find({ type: 'Text', text: /^чат/ })
+  expect(chat?.text).toBe('чат 9%')
+  expect(chat?.props.dimColor).toBe(true)
+  expect((await app.find({ type: 'Text', text: /5ч/ }))?.props.dimColor).toBe(true)
+  expect((await app.find({ type: 'Text', text: /неделя/ }))?.props.dimColor).toBe(true)
+  expect((await app.find({ type: 'Text', text: /KOROBEINIKOV/ }))?.props.dimColor).toBe(true)
   expect((await app.find({ type: 'Text', text: /пора новый чат/ }))?.text).toBe('занято 91k из 1M · с 40% пора новый чат')
   await app.unmount()
 
@@ -74,10 +75,9 @@ test('тревога: чат переполнен, лимит на исходе 
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
 
   const app = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  expect((await app.find({ type: 'Svg' }))?.props.alt).toBe('ноутбук')
-  expect((await app.find({ type: 'Text', text: /kofeynya/ }))?.text).toBe('kofeynya')
-  const chat = await app.find({ type: 'Text', text: /начните новый/ })
-  expect(chat?.text).toBe('45% · начните новый')
+  expect((await app.find({ type: 'Text', text: /kofeynya/ }))?.text).toBe('💻 kofeynya')
+  const chat = await app.find({ type: 'Text', text: /^чат/ })
+  expect(chat?.text).toBe('чат 45%')
   expect(chat?.props.color).toBe('error')
   const five = await app.find({ type: 'Text', text: /5ч/ })
   expect(five?.text).toMatch(/^5ч 92% до \d\d:\d\d$/)
@@ -86,13 +86,10 @@ test('тревога: чат переполнен, лимит на исходе 
   await app.unmount()
 })
 
-test('значок компьютера и точки глубины', () => {
+test('значок компьютера по его имени', () => {
   expect(isDesk('Olgas-iMac.local')).toBe(true)
   expect(isDesk('Ivans-Mac-mini.local')).toBe(true)
   expect(isDesk('DESKTOP-7Q2K1')).toBe(true)
   expect(isDesk('Ivans-MacBook-Pro.local')).toBe(false)
   expect(isDesk('LAPTOP-1A2B')).toBe(false)
-  expect(dots('xhigh')).toBe('●●●●○')
-  expect(dots('low')).toBe('●○○○○')
-  expect(dots('ultra')).toBe('ultra')
 })

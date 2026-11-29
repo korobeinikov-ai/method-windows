@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Строка внизу окна Claude Code: компьютер и папка │ модель и глубина │ чат │ лимит подписки │ KOROBEINIKOV AI.
+"""Строка внизу окна Claude Code: компьютер и папка │ 🧠 модель · глубина │ чат │ 5ч · неделя │ KOROBEINIKOV AI.
 
 Та же, что полоса над полем ввода в приложении (плагин stroka). Все цифры даёт сам Claude Code (JSON на входе),
-ничего не угадываем. Лимит подписки он присылает только на подписке Pro/Max и только после первого ответа — до того
+ничего не угадываем. Всё одним спокойным тусклым цветом, красным — лишь то, где пора действовать. Лимит подписки он присылает только на подписке Pro/Max и только после первого ответа — до того
 этой части нет. Ставится настройкой statusLine (nastroyki.json); session-start.sh кладёт свежую копию в постоянную
 папку пакета, чтобы путь не менялся от обновлений. Команда statusLine сама находит настоящий Python
 (на Windows python3 бывает заглушкой магазина Microsoft) и включает UTF-8.
@@ -14,13 +14,12 @@ import socket
 import sys
 import time
 
-DIM, BOLD, RESET = "\033[2m", "\033[1m", "\033[0m"
-GREEN, YELLOW, RED = "\033[32m", "\033[33m", "\033[31m"
-LEVELS = ("low", "medium", "high", "xhigh", "max")
+DIM, RED, RESET = "\033[2m", "\033[31m", "\033[0m"
 
 
-def color(value, yellow, red):
-    return RED if value >= red else YELLOW if value >= yellow else GREEN
+def color(value, red):
+    """Спокойно — тусклым, пора действовать — красным."""
+    return RED if value >= red else DIM
 
 
 def reset_label(ts):
@@ -31,15 +30,13 @@ def reset_label(ts):
 
 def machine():
     """🖥️ — настольный (по имени, что дала система: «…-iMac», «DESKTOP-…»), 💻 — остальное. Так же в плагине stroka."""
-    h = socket.gethostname().lower()
+    try:
+        h = socket.gethostname().lower()
+    except OSError as e:
+        print(f"KOROBEINIKOV AI: не узнал имя компьютера, рисую ноутбук: {e}", file=sys.stderr)
+        return "💻"
     desk = "macbook" not in h and re.search(r"imac|mac-?mini|mac-?studio|mac-?pro|^desktop-", h)
     return "🖥️" if desk else "💻"
-
-
-def dots(level):
-    """xhigh → ●●●●○; незнакомая глубина — словом."""
-    n = LEVELS.index(level) + 1 if level in LEVELS else 0
-    return "●" * n + "○" * (len(LEVELS) - n) if n else level
 
 
 def folder_of(path):
@@ -52,19 +49,14 @@ def line(d):
 
     model = (d.get("model") or {}).get("display_name") or "Claude"
     effort = (d.get("effort") or {}).get("level")
-    parts.append(model + (f" {DIM}{dots(effort)}{RESET}" if effort else ""))
+    parts.append(f"🧠 {model}" + (f" {DIM}· {effort}{RESET}" if effort else ""))
 
     cw = d.get("context_window") or {}
     size = cw.get("context_window_size") or 200_000
     pct = cw.get("used_percentage") or 0
     used = pct * size / 100
-    # Жёлтый и красный — заранее, пока работа ещё не просела: с 250k и 400k, в малом окне — с половины и трёх
-    # четвертей. Полоска полная, когда пора начинать новый чат
-    red = min(400_000, size * 3 // 4)
-    c = color(used, min(250_000, size // 2), red)
-    full = min(5, max(1, int(5 * used / red + 0.5)))  # с половины — вверх
-    tail = " · начните новый" if c == RED else ""
-    parts.append(f"{c}чат {'▰' * full}{'▱' * (5 - full)} {int(pct)}%{tail}{RESET}")
+    # Красный — заранее, пока работа ещё не просела: с 400k, в малом окне — с трёх четвертей
+    parts.append(f"{color(used, min(400_000, size * 3 // 4))}чат {int(pct)}%{RESET}")
 
     limits = []
     for key, name in (("five_hour", "5ч"), ("seven_day", "неделя")):
@@ -73,11 +65,11 @@ def line(d):
         if p is None:
             continue
         until = f" до {reset_label(w['resets_at'])}" if p >= 80 and w.get("resets_at") else ""
-        limits.append(f"{color(p, 50, 80)}{name} {int(p)}%{until}{RESET}")
+        limits.append(f"{color(p, 80)}{name} {int(p)}%{until}{RESET}")
     if limits:
         parts.append(f" {DIM}·{RESET} ".join(limits))
 
-    parts.append(f"{BOLD}KOROBEINIKOV AI{RESET}")
+    parts.append(f"{DIM}KOROBEINIKOV AI{RESET}")
     return f"  {DIM}│{RESET}  ".join(parts)
 
 
@@ -86,6 +78,6 @@ if __name__ == "__main__":
         for stream in (sys.stdin, sys.stdout, sys.stderr):  # на Windows кодировка по умолчанию не UTF-8: русские буквы и значки ломались бы
             stream.reconfigure(encoding="utf-8")
         print(line(json.load(sys.stdin)), end="")
-    except (ValueError, TypeError, AttributeError, OSError) as e:  # строка не должна пропасть целиком: показываем папку, причину — в stderr
+    except (ValueError, TypeError, AttributeError, OSError, ArithmeticError) as e:  # строка не должна пропасть целиком: показываем папку, причину — в stderr
         print(f"{machine()} {folder_of(os.getcwd())}", end="")
         print(f"KOROBEINIKOV AI: строка внизу не разобрала данные Claude Code: {e}", file=sys.stderr)
