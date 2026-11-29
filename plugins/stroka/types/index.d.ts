@@ -9,6 +9,6 @@ export type Figures = {
 
 declare module 'claude-code' {
   interface PluginState {
-    stroka: { figures: Figures | null; effort: string | null }
+    stroka: { figures: Figures | null; effort: string | null; desk: boolean }
   }
 }

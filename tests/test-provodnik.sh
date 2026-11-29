@@ -214,9 +214,9 @@ rm -f "$C"; N ustanovit --data "$D" >/dev/null
 # --- строка внизу окна: сам Python-файл и команда из настроек (как её запустит Claude Code)
 JS='{"model":{"display_name":"Opus 5.5"},"effort":{"level":"high"},"workspace":{"current_dir":"/x/кофейня"},"context_window":{"context_window_size":1000000,"used_percentage":12},"rate_limits":{"five_hour":{"used_percentage":23}}}'
 st=$(printf '%s' "$JS" | PY "$S/stroka.py")
-echo "$st" | grep -q "кофейня" && echo "$st" | grep -q "Opus 5.5" && echo "$st" | grep -q "разговор 12%" && echo "$st" | grep -q "5ч 23%" \
+echo "$st" | grep -q "кофейня" && echo "$st" | grep -q "Opus 5.5" && echo "$st" | grep -q "чат ▰▰▱▱▱ 12%" && echo "$st" | grep -q "5ч 23%" \
   && ok "строка: папка (по-русски), модель, разговор, лимит" || bad "строка: не всё показала"
-echo 'oops' | PY "$S/stroka.py" 2>/dev/null | grep -q "📁" && ok "строка: кривые данные — папка остаётся" || bad "строка: на кривых данных пусто"
+echo 'oops' | PY "$S/stroka.py" 2>/dev/null | grep -qE "(🖥️|💻) " && ok "строка: кривые данные — папка остаётся" || bad "строка: на кривых данных пусто"
 if [ $WIN = 1 ]; then
   st=$(printf '%s' '{"workspace":{"current_dir":"C:\\Users\\Ivan\\vibecoding\\kofeynya"}}' | PY "$S/stroka.py")
   echo "$st" | grep -q "kofeynya" && ! echo "$st" | grep -q 'vibecoding' && ok "строка: путь Windows с обратными слешами — берётся имя папки" || bad "строка: путь Windows не разобран"
