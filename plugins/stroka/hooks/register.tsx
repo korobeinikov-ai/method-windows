@@ -4,8 +4,8 @@ import type { Register, SessionContextUsage, SessionRateLimit } from 'claude-cod
 import type { Figures, Limit } from '../types'
 
 // Та же строка, что stroka.py в терминале, только над полем ввода в приложении Claude:
-// компьютер и папка │ 🧠 модель · глубина │ чат │ 5ч · неделя │ справа KOROBEINIKOV AI.
-// Только текст, одним спокойным серым; красным — лишь то, где пора действовать (цвета различать не нужно).
+// компьютер и папка │ 🧠 модель · глубина │ чат │ 5ч · неделя │ справа ⚡ KOROBEINIKOV AI.
+// Только текст: подписи и цифры спокойным серым, модель — обычным; красным — лишь то, где пора действовать.
 // Все цифры даёт сам Claude Code, ничего не угадываем. В терминале не рисуем: там своя строка.
 
 const figures = atom({ plugin: 'stroka', key: 'figures' } as const, null)
@@ -20,9 +20,6 @@ export const isDesk = (host: string) => {
   const h = host.toLowerCase()
   return !h.includes('macbook') && /imac|mac-?mini|mac-?studio|mac-?pro|^desktop-/.test(h)
 }
-
-const sizeLabel = (n: number) =>
-  n % 1_000_000 === 0 ? `${n / 1_000_000}M` : `${Math.round(n / 1000)}k`
 
 const two = (n: number) => String(n).padStart(2, '0')
 
@@ -117,21 +114,16 @@ export const register: Register = on => {
           <Text size="body">{`🧠 ${model}`}{level ? <Text dimColor>{` · ${level}`}</Text> : null}</Text>
         </Box>
         <Text size="body" dimColor>│</Text>
-        <Box key="chat" hover={{ scope: 'chat' }} flexShrink={0}>
+        <Box flexShrink={0}>
           <Text size="body" tabular {...look(chatHot)}>{`чат ${Math.floor(pct)}%`}</Text>
         </Box>
         {five || week ? <Text size="body" dimColor>│</Text> : null}
         {five ? <Box flexShrink={0}><Text size="body" tabular {...look(five.hot)}>{five.text}</Text></Box> : null}
         {five && week ? <Text size="body" dimColor>·</Text> : null}
         {week ? <Box flexShrink={0}><Text size="body" tabular {...look(week.hot)}>{week.text}</Text></Box> : null}
-        <Box key="tip" display="none" hover={{ scope: 'chat', display: 'flex' }}>
-          <Text size="footnote" dimColor>
-            {`занято ${Math.round(used / 1000)}k из ${sizeLabel(window)} · с ${Math.round((red * 100) / window)}% пора новый чат`}
-          </Text>
-        </Box>
         <Box flexGrow={1} />
         <Box flexShrink={0}>
-          <Text size="body" dimColor>KOROBEINIKOV AI</Text>
+          <Text size="body" dimColor>⚡ KOROBEINIKOV AI</Text>
         </Box>
       </Box>
     )

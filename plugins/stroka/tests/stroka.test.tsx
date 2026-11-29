@@ -48,8 +48,10 @@ test('в приложении спокойная серая строка тек�
   expect(chat?.props.dimColor).toBe(true)
   expect((await app.find({ type: 'Text', text: /5ч/ }))?.props.dimColor).toBe(true)
   expect((await app.find({ type: 'Text', text: /неделя/ }))?.props.dimColor).toBe(true)
-  expect((await app.find({ type: 'Text', text: /KOROBEINIKOV/ }))?.props.dimColor).toBe(true)
-  expect((await app.find({ type: 'Text', text: /пора новый чат/ }))?.text).toBe('занято 91k из 1M · с 40% пора новый чат')
+  const brand = await app.find({ type: 'Text', text: /KOROBEINIKOV/ })
+  expect(brand?.text).toBe('⚡ KOROBEINIKOV AI')
+  expect(brand?.props.dimColor).toBe(true)
+  expect(await app.find({ type: 'Text', text: /новый/ })).toBeUndefined()
   await app.unmount()
 
   const term = await $.ui.mount({ ...BAND, surface: 'terminal' })
