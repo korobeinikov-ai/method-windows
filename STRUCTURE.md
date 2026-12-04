@@ -32,7 +32,7 @@ Python (winget для пользователя; нет winget или не спр
   `start/baza.sh` (21.11) — с «да» человека (подготовка блок только находит, 28.11) убирает из личных инструкций
   Claude блок «Базовый метод», который кладут наборы автора (только между метками `korobeinikov-ai-baza`, копия рядом, CRLF сохраняется).
   `avtoru`: заметка автору копится у человека в `~/vibecoding/zametki-dlya-avtora.md`, автору её отправляет сам человек.
-  `railway`, `telegram-bot`, `baza`, `bezopasnost`, `premortem`, `svoy-kompyuter`, `systematic-debugging`, `targetolog` — полные
+  `railway`, `telegram-bot`, `baza`, `bezopasnost`, `premortem`, `svoy-kompyuter`, `systematic-debugging`, `targetolog`, `finansist` — полные
   тексты из мастерской, общие с Mac: в `.md` команды `python3` переведены на `py.sh`, `.venv/bin` — на `.venv/Scripts`, остальное
   по-маковски написанное переводит `rules/WINDOWS.md`. Рядом свои скрипты под Windows: `railway/klyuch.py` (ключи через буфер
   обмена и stdin), шаблон бота на aiogram.
