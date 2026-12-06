@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Заводит проект человека из скелета пакета: ~/vibecoding/<папка>.
 
-  novyi_proekt.py <папка> "<Название>" "<Для чего>" [--data DIR] [--zadacha "<задача>"] [--bez-github]
+  novyi_proekt.py <папка> "<Название>" "<Для чего>" [--data DIR] [--zadacha "<задача>"] [--kopiya <имя>] [--bez-github]
 
 1) папка со скелетом (правила, карта, охрана секретов), метки заполнены, концы строк LF;
 2) git: охрана секретов перед каждым сохранением (core.hooksPath .githooks), первая версия;
    с --data — отметка «проводник пройден» и просьба следующему сеансу в папке спросить задачу
-   (с --zadacha — напомнить задачу, которую человек назвал ещё до настройки);
-3) закрытая копия на GitHub — если есть вход в GitHub и нет --bez-github.
+   (с --zadacha — напомнить задачу, которую человек назвал ещё до настройки); Claude уже открыт в этой
+   папке (её завёл установщик) — просьбы нет: работа идёт дальше в том же сеансе;
+3) закрытая копия на GitHub — если есть вход в GitHub и нет --bez-github; имя — как у папки или из --kopiya.
 Упал посередине — запусти так же ещё раз: продолжит с места остановки.
 """
 import os
@@ -22,6 +23,7 @@ SKELET = Path(__file__).resolve().parent.parent.parent / "skelet"
 NAME = re.compile(r"^[a-z0-9][a-z0-9-]{0,49}$")
 RESERVED = {"con", "prn", "aux", "nul", *(f"com{i}" for i in range(1, 10)), *(f"lpt{i}" for i in range(1, 10))}  # имена, которые Windows не даёт папкам
 NO_GITHUB = "пока нет — заведём, когда понадобится"
+SLUZHEBNOE = {".claude", ".DS_Store"}  # их кладут Claude и проводник в пустую папку: она всё ещё пустая
 
 
 def nayti(imya):
@@ -77,20 +79,21 @@ def opt(argv, name):
 
 
 def main(argv):
-    data, task = opt(argv, "--data"), opt(argv, "--zadacha")
-    args = [a for i, a in enumerate(argv[1:], 1) if not a.startswith("--") and argv[i - 1] not in ("--data", "--zadacha")]
+    data, task, kopiya = opt(argv, "--data"), opt(argv, "--zadacha"), opt(argv, "--kopiya")
+    args = [a for i, a in enumerate(argv[1:], 1) if not a.startswith("--") and argv[i - 1] not in ("--data", "--zadacha", "--kopiya")]
     if len(args) != 3 or not NAME.match(args[0]) or args[0] in RESERVED or not args[1].strip() or not args[2].strip():
         print(__doc__)
         print("❌ Нужно: имя папки (строчные латинские буквы, цифры, дефис; не con, aux, nul, com1…), название и «для чего» — не пустые.")
         return 2
     folder, title, purpose = args
+    repo = kopiya if kopiya and NAME.match(kopiya) else folder  # папка от установщика (moe-delo) — копия по имени дела
     no_github = "--bez-github" in argv
     target = Path.home() / "vibecoding" / folder
     ours = (target / ".githooks" / "pre-commit").is_file() and (target / "CLAUDE.md").is_file()
 
     if ours:
         print(f"✅ Папка проекта уже есть — продолжаю с места остановки: {target}")
-    elif target.exists() and any(target.iterdir()):
+    elif target.exists() and any(p.name not in SLUZHEBNOE for p in target.iterdir()):
         print(f"❌ Папка уже есть, и в ней не проект пакета: {target}. Выбери другое имя.")
         return 1
     else:
@@ -121,9 +124,13 @@ def main(argv):
         d = Path(data)
         d.mkdir(parents=True, exist_ok=True)
         (d / "gotovo").write_text("1", encoding="utf-8")
-        (d / "sprosit-zadachu").write_text(str(target), encoding="utf-8")
-        if task and task.strip():
-            (d / "zadacha").write_text(" ".join(task.split())[:300], encoding="utf-8")  # одна строка, коротко
+        (d / "zdes").unlink(missing_ok=True)  # папку, заведённую установщиком, проект занял
+        if Path.cwd().samefile(target):  # samefile: регистр букв и 8.3-имена в Windows не мешают
+            print("✅ Claude уже в папке проекта — продолжаем в этом же сеансе")
+        else:
+            (d / "sprosit-zadachu").write_text(str(target), encoding="utf-8")
+            if task and task.strip():
+                (d / "zadacha").write_text(" ".join(task.split())[:300], encoding="utf-8")  # одна строка, коротко
 
     if no_github:
         return 0
@@ -131,13 +138,13 @@ def main(argv):
         if not login:
             print("⚠️ Нет входа в GitHub — копию на GitHub заведём позже (нужен вход: gh auth login).")
             return 0
-        code, out = run(["gh", "repo", "create", f"{login}/{folder}", "--private", "--description", title,
+        code, out = run(["gh", "repo", "create", f"{login}/{repo}", "--private", "--description", title,
                          "--source", str(target), "--remote", "origin"])
         if code != 0:
             print(f"⚠️ Закрытую копию на GitHub не завёл: {out.splitlines()[-1] if out else 'нет ответа'}")
             return 0
         structure = target / "STRUCTURE.md"
-        write_lf(structure, structure.read_text(encoding="utf-8").replace(NO_GITHUB, f"https://github.com/{login}/{folder}"))
+        write_lf(structure, structure.read_text(encoding="utf-8").replace(NO_GITHUB, f"https://github.com/{login}/{repo}"))
         git("add", "STRUCTURE.md")
         git("commit", "-q", "-m", "Карта: где закрытая копия на GitHub")
     code, out = git("push", "-q", "-u", "origin", "main")

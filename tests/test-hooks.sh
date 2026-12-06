@@ -437,6 +437,17 @@ CP=$(mk); cp -R "$OSN/." "$CP/"; printf '#!/bin/bash\nexit 1\n' > "$CP/hooks/py.
 out=$(SSROOT="$(mixed "$CP")" ss)
 echo "$out" | grep -q "Охрана пакета сейчас НЕ работает" && echo "$out" | grep -q "Python" \
   && ok "start: нет Python — громкая тревога" || bad "start: отсутствие Python не замечено"
+# пустая папка будущего проекта, в которой Claude открыл установщик: «после установщика», проект — в этой же папке
+printf '%s\r\n' "$(native "$PR")" > "$D/zdes"
+out=$(ss "$PR")
+echo "$out" | grep -q "после установщика" && ! echo "$out" | grep -q "Что хотите сделать" \
+  && ok "start: сеанс в папке установщика (zdes с \\r\\n) — раздел «после установщика»" || bad "start: папка установщика не узнана"
+out=$(ss)
+! echo "$out" | grep -q "после установщика" && echo "$out" | grep -q "Первый запуск" \
+  && ok "start: в другой папке метка установщика не действует — обычный первый запуск" || bad "start: метка установщика сработала в чужой папке"
+: > "$D/zdes"; out=$(ss "$PR")
+! echo "$out" | grep -q "после установщика" && ok "start: пустая метка установщика ни с какой папкой не совпадает" || bad "start: пустая метка совпала с папкой"
+rm -f "$D/zdes"
 
 touch "$D/gotovo"
 new=$(sed -n 's/.*"versiya": *\([0-9][0-9]*\).*/\1/p' "$OSN/skills/start/nastroyki.json" | head -1 | crlf)

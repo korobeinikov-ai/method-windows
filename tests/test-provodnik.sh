@@ -270,6 +270,18 @@ P pusto " " "y" --bez-github >/dev/null; [ $? -eq 2 ] && ok "проект: пу�
 P "Bad Name" "x" "y" --bez-github >/dev/null; [ $? -eq 2 ] && ok "проект: кривое имя папки отклонено" || bad "проект: кривое имя принято"
 P con "x" "y" --bez-github >/dev/null; [ $? -eq 2 ] && [ ! -e "$FAKE/vibecoding/con" ] && ok "проект: имя, запрещённое Windows (con), отклонено" || bad "проект: имя con принято"
 
+# проект в пустой папке, которую завёл установщик (внутри только .claude), и Claude уже в ней: просьбы «спросить задачу» нет
+D2="$FAKE/data2"; Z="$FAKE/vibecoding/moe-delo"; mkdir -p "$Z/.claude" "$D2"; echo "$Z" > "$D2/zdes"
+out=$(cd "$Z" && P moe-delo "Мой дом" "ремонт" --bez-github --data "$D2" --zadacha "смета" --kopiya moy-dom); code=$?
+[ $code -eq 0 ] && grep -q "Мой дом" "$Z/CLAUDE.md" && [ -d "$Z/.claude" ] && [ -f "$D2/gotovo" ] \
+  && ok "проект: пустая папка установщика (с .claude) принята под проект" || bad "проект: папка установщика не принята (код $code)"
+[ ! -e "$D2/sprosit-zadachu" ] && [ ! -e "$D2/zadacha" ] && [ ! -e "$D2/zdes" ] && echo "$out" | grep -q "уже в папке проекта" \
+  && ok "проект: Claude уже в папке — просьбы нет, метка установщика удалена" || bad "проект: лишние метки после проекта в папке установщика"
+mkdir -p "$FAKE/vibecoding/moe-delo-2/.claude"; echo "$FAKE/vibecoding/moe-delo-2" > "$D2/zdes"
+P moe-delo-2 "Дом два" "y" --bez-github --data "$D2" >/dev/null
+[ -f "$D2/sprosit-zadachu" ] && [ ! -e "$D2/zdes" ] && ok "проект: Claude в другой папке — просьба остаётся, метка установщика удалена" || bad "проект: просьба или метка не те"
+rm -rf "$FAKE/vibecoding/moe-delo-2"
+
 # охрана проекта: сканер секретов перед каждым сохранением. Ключи собираются на лету: готовой строки нет ни в файле, ни в выводе
 if command -v gitleaks >/dev/null; then
   rnd() { PY -c "import random,string; print(''.join(random.choice(string.ascii_letters+string.digits) for _ in range($1)))"; }

@@ -1,21 +1,25 @@
-# Подготовка Windows для метода KOROBEINIKOV AI одной строкой:
-#   irm https://raw.githubusercontent.com/korobeinikov-ai/method-windows/main/install.ps1 | iex
-# Обычно её запускает сам Claude в приложении Claude (вкладка Code) по инструкции CLAUDE.md: тогда Claude уже есть
-# (его путь — в CLAUDE_CODE_EXECPATH), строка его не ставит и не запускает. Из обычного окна PowerShell она работает
-# так же и в конце запускает Claude сама. В строке нет кавычек: мессенджеры подменяют их на «ёлочки».
+# Установка метода KOROBEINIKOV AI на Windows. Два входа, одна установка (запуск = согласие человека на список из README):
+#   1) человек сам вставляет строку в окно PowerShell (или в терминал внутри приложения Claude):
+#        irm https://raw.githubusercontent.com/korobeinikov-ai/method-windows/main/install.ps1 | iex
+#      Ставит всё, в конце открывает новый чат приложения Claude в папке будущего проекта по ссылке claude://
+#      (нет приложения — Claude в этом же окне, с входом), там проводник спрашивает название дела.
+#   2) Claude в приложении Claude (вкладка Code) по инструкции CLAUDE.md, после «да» человека, в фоне:
+#      видит CLAUDE_CODE_EXECPATH, сам Claude не ставит и не запускает; печатает пути для проекта.
+# В строке нет кавычек: мессенджеры подменяют их на «ёлочки».
 # Ставит Git и Python (для текущего пользователя, обычно без администратора), включает настройки охраны ключей,
-# подключает пакет метода и строку над полем ввода приложения.
+# подключает пакет метода и строку над полем ввода приложения, ставит программы пакета (gh, gitleaks, ruff), включает
+# автообновление пакета и настройки как у автора (копия прежних — рядом; кто их уже принимал или отказался — не трогает),
+# убирает из личных инструкций Claude (~\.claude\CLAUDE.md) блок прежнего набора автора, если он есть (копия — рядом),
+# проверяет охрану. Claude Code ставит только вход 1 и только если его нет (официальная установка Anthropic).
 # Повторный запуск безопасен: что уже стоит, не трогает; чужие настройки только дописывает.
 # Файл без BOM и с переводами строк LF: так его читает и `irm | iex` в Windows PowerShell 5.1, и PowerShell 7.
 # Всё внутри одного блока: оборвётся скачивание — не выполнится половина, а окно человека не засоряется функциями.
-# Изнутри Claude ещё ставит программы пакета, включает автообновление пакета, проверяет охрану и печатает пути проводника:
-# знакомство и проект Claude ведёт в том же чате (инструкция CLAUDE.md). Обычно без прав администратора (последний запасной
-# способ для Git и Python — winget для всех, с окном Windows); обращается только к GitHub, python.org, winget и claude.ai
-# (Claude — только если его нет). Личные инструкции Claude (~\.claude\CLAUDE.md)
-# не меняет: блок прежнего набора автора только находит, убирает его skills/start/baza.sh с «да» человека.
+# Обычно без прав администратора (последний запасной способ для Git и Python — winget для всех, с окном Windows);
+# обращается только к GitHub, python.org, winget и claude.ai (Claude — только если его нет).
+# Файл не переименовывать: на него ссылаются строки, которые люди получили раньше.
 # Переменные только для проверок (человеку не видны):
 #   METHOD_LOCAL_DIR — взять пакет метода из этой папки, а не с GitHub (так проверяет CI);
-#   METHOD_NO_LAUNCH — всё поставить, но Claude не запускать;
+#   METHOD_NO_LAUNCH — всё поставить и подготовить папку проекта, но ни приложение, ни Claude не открывать;
 #   METHOD_BEZ_WINGET — ставить Git и Python так, будто winget нет (запасной путь).
 & {
     $ErrorActionPreference = 'Continue'
@@ -272,6 +276,40 @@ if changed:
 print("changed: " + ", ".join(changed) if changed else "unchanged")
 '@
 
+    # Первый запуск Claude без экранов про тему и доверие папке: .claude.json читает и пишет Python, копия прежнего файла — одна.
+    $S.PyJson = @'
+import json, os, shutil, sys
+path, folders = os.path.realpath(sys.argv[1]), sys.argv[2:]
+cfg = {}
+if os.path.exists(path):
+    with open(path, encoding="utf-8-sig") as f:
+        raw = f.read()
+    if raw.strip():
+        cfg = json.loads(raw)
+if not isinstance(cfg, dict):
+    sys.exit(2)
+prj = cfg.get("projects")
+if not isinstance(prj, dict):
+    prj = {}
+def trusted(k):
+    return isinstance(prj.get(k), dict) and prj[k].get("hasTrustDialogAccepted") is True
+if cfg.get("hasCompletedOnboarding") is True and all(trusted(k) for k in folders):
+    sys.exit(0)
+if os.path.exists(path) and not os.path.exists(path + ".backup-korobeinikov"):
+    shutil.copy2(path, path + ".backup-korobeinikov")
+cfg["hasCompletedOnboarding"] = True
+for k in folders:
+    if not isinstance(prj.get(k), dict):
+        prj[k] = {}
+    prj[k]["hasTrustDialogAccepted"] = True
+if folders:
+    cfg["projects"] = prj
+tmp = path + ".tmp"
+with open(tmp, "w", encoding="utf-8", newline="\n") as f:
+    json.dump(cfg, f, ensure_ascii=False, indent=2)
+os.replace(tmp, path)
+'@
+
     try {
         Say 'Установка метода KOROBEINIKOV AI (Windows)'
         Say ''
@@ -410,75 +448,134 @@ print("changed: " + ", ".join(changed) if changed else "unchanged")
             else { Say '⚠️ Строка над полем ввода не поставилась: работе не мешает.' }
         }
 
-        # Изнутри Claude: всё для знакомства и проекта в этом же чате (инструкция CLAUDE.md). Скрипты пакета — через Git Bash.
+        # Дальше — для обоих входов: программы пакета, автообновление, настройки как у автора, уборка прежнего набора, проверка.
+        # Скрипты пакета — через Git Bash.
         $bad = $false
-        if ($S.Vnutri) {
-            $root = $null
-            try {
-                $j = Get-Content -LiteralPath (Join-Path $S.Home '.claude\plugins\installed_plugins.json') -Raw -Encoding UTF8 | ConvertFrom-Json
-                $root = @($j.plugins.($S.Paket))[0].installPath
-            } catch { Say "⚠️ Не прочитал список пакетов Claude: $($_.Exception.Message)" }
-            if (-not $root -or -not (Test-Path (Join-Path $root 'skills\start\SKILL.md'))) {
-                $root = Get-ChildItem (Join-Path $S.Home ".claude\plugins\cache\$($S.Polka)\osnova") -Directory -ErrorAction SilentlyContinue |
-                    Sort-Object LastWriteTime -Descending | Select-Object -First 1 -ExpandProperty FullName
-            }
-            if (-not $root -or -not (Test-Path (Join-Path $root 'skills\start\SKILL.md'))) { Stop-Install 'Пакет стоит, но его папки нет на диске.' 'запустите подготовку ещё раз.' }
-            $u = { param($p) $p -replace '\\', '/' }  # пути Windows с прямыми слешами понимают и Git Bash, и PowerShell
-            $start = & $u (Join-Path $root 'skills\start')
-            $py = & $u (Join-Path $root 'hooks\py.sh')
-            $data = & $u (Join-Path $S.Home ".claude\plugins\data\osnova-$($S.Polka)")
+        $root = $null
+        try {
+            $j = Get-Content -LiteralPath (Join-Path $S.Home '.claude\plugins\installed_plugins.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+            $root = @($j.plugins.($S.Paket))[0].installPath
+        } catch { Say "⚠️ Не прочитал список пакетов Claude: $($_.Exception.Message)" }
+        if (-not $root -or -not (Test-Path (Join-Path $root 'skills\start\SKILL.md'))) {
+            $root = Get-ChildItem (Join-Path $S.Home ".claude\plugins\cache\$($S.Polka)\osnova") -Directory -ErrorAction SilentlyContinue |
+                Sort-Object LastWriteTime -Descending | Select-Object -First 1 -ExpandProperty FullName
+        }
+        if (-not $root -or -not (Test-Path (Join-Path $root 'skills\start\SKILL.md'))) { Stop-Install 'Пакет стоит, но его папки нет на диске.' 'запустите установку ещё раз.' }
+        $u = { param($p) $p -replace '\\', '/' }  # пути Windows с прямыми слешами понимают и Git Bash, и PowerShell
+        $start = & $u (Join-Path $root 'skills\start')
+        $py = & $u (Join-Path $root 'hooks\py.sh')
+        $dataDir = Join-Path $S.Home ".claude\plugins\data\osnova-$($S.Polka)"
+        $data = & $u $dataDir
 
-            & $bash "$start/instrumenty.sh" 2>&1 | ForEach-Object { "$_" } | Out-Host
+        & $bash "$start/instrumenty.sh" 2>&1 | ForEach-Object { "$_" } | Out-Host
+        if ($LASTEXITCODE -ne 0) { $bad = $true }
+        & $bash $py "$start/nastroyki.py" obnovleniya 2>&1 | ForEach-Object { "$_" } | Out-Host
+        if ($LASTEXITCODE -ne 0) { $bad = $true }
+        # Настройки как у автора — один раз: кто их уже принял или отказался (/start), тому не навязываем
+        if (Test-Path (Join-Path $dataDir 'nastroyki-versiya')) {
+            Say '✅ Настройки Claude: оставил как есть'
+        } else {
+            $o = @(& $bash $py "$start/nastroyki.py" ustanovit --data $data 2>&1 | ForEach-Object { "$_" })
             if ($LASTEXITCODE -ne 0) { $bad = $true }
-            & $bash $py "$start/nastroyki.py" obnovleniya 2>&1 | ForEach-Object { "$_" } | Out-Host
-            if ($LASTEXITCODE -ne 0) { $bad = $true }
-            # Базовый метод из наборов автора в личных инструкциях Claude: полный метод его заменяет, но это личный файл
-            # человека — здесь только находим блок, убирает его baza.sh с «да» (шаг 4 инструкции).
-            $cm = Join-Path $S.Home '.claude\CLAUDE.md'
-            if ((Test-Path -LiteralPath $cm) -and (Select-String -LiteralPath $cm -SimpleMatch '<!-- korobeinikov-ai-baza:start' -Quiet)) {
-                Say "⚠️ БАЗОВЫЙ МЕТОД: в личных инструкциях Claude ($cm) есть блок правил прежнего набора автора → предложи человеку убрать его; с «да» — baza.sh из папки ПРОВОДНИК, путь к файлу: $(& $u $cm)"
-            }
+            if ($o.Count -gt 0) { Say $o[0] }
+        }
+        # Блок прежнего набора автора в личных инструкциях Claude: его заменяет полный метод; копия файла остаётся рядом
+        $cm = Join-Path $S.Home '.claude\CLAUDE.md'
+        if (Test-Path -LiteralPath (Join-Path $root 'skills\start\baza.sh')) {
+            & $bash "$start/baza.sh" (& $u $cm) 2>&1 | ForEach-Object { "$_" } | Out-Host
+        }
+        $o = @(& $bash "$start/proverka.sh" 2>&1 | ForEach-Object { "$_" })
+        if ($LASTEXITCODE -ne 0) { $bad = $true }
+        $o | Where-Object { $_.StartsWith('❌') } | Out-Host  # вслух — только поломки
 
-            Say ''
-            Say 'Проверка:'
-            & $bash "$start/proverka.sh" 2>&1 | ForEach-Object { "$_" } | Out-Host
-            if ($LASTEXITCODE -ne 0) { $bad = $true }
+        if ($S.Vnutri) {  # вход 2: дальше ведёт Claude по CLAUDE.md
             Say ''
             Say ('BASH=' + (& $u $bash))
             Say "PY=$py"
             Say "ПРОВОДНИК=$start"
             Say "ДАННЫЕ=$data"
-            if (Test-Path (Join-Path $data 'gotovo')) { Say 'ПРОВОДНИК_ПРОЙДЕН=да' } else { Say 'ПРОВОДНИК_ПРОЙДЕН=нет' }
-            Say 'НАСТРОЙКИ:'
-            & $bash $py "$start/nastroyki.py" pokazat 2>&1 | ForEach-Object { "$_" } | Out-Host
-        }
-
-        Say ''
-        if ($S.Vnutri -and $bad) {
-            Say 'ИТОГ: ❌ есть строки с ❌ выше — почини по подсказке и запусти подготовку ещё раз.'
-        } elseif ($S.Vnutri) {
-            Say 'ИТОГ: ✅ Подготовка закончена. Метод заработает в новом сеансе Claude.'
-        } elseif ($S.NoRun) {
-            Say '✅ Подготовка закончена. Claude не запускаю: это проверочный запуск.'
-        } else {
-            Set-Location $S.Work
-            Say '✅ Подготовка закончена. Запускаю Claude.'
-            Say 'На первых вопросах нажимайте Enter, потом откроется браузер: войдите своей подпиской.'
-            Say '⚠️ На вопросе про папку (Yes, I trust this folder) сначала нажмите стрелку вниз, потом Enter: там по умолчанию стоит «нет».'
-            Say '⚠️ Когда Claude скажет, что всё готово, закройте это окно и откройте новое: иначе новые окна не найдут Claude.'
-            Say 'Дальше Claude проведёт сам.'
-            & $S.Claude $S.Fraza
-
-            # Проводник отмечает себя в постоянной папке пакета. Нет отметки: Claude закрылся раньше времени, чаще всего на вопросе про папку выбрано «нет».
-            $done = Join-Path $S.Home ".claude\plugins\data\osnova-$($S.Polka)\gotovo"
+            if (Test-Path (Join-Path $dataDir 'gotovo')) { Say 'ПРОВОДНИК_ПРОЙДЕН=да' } else { Say 'ПРОВОДНИК_ПРОЙДЕН=нет' }
+            if ($bad) { Say 'ИТОГ: ❌ есть строки с ❌ выше — почини по подсказке и запусти установку ещё раз.' }
+            else { Say 'ИТОГ: ✅ всё поставлено.' }
+        } elseif ($bad) {
             Say ''
-            if (Test-Path $done) {
-                Say '✅ Проводник пройден. Остался один перезапуск: закройте это окно и откройте новое.'
+            Say 'ИТОГ: ❌ есть строки с ❌ выше — запустите установку ещё раз.'
+            Say-Again
+        } else {
+            # Вход 1: папка, в которой откроется Claude. Пустая папка будущего проекта — проводник заведёт проект прямо в ней
+            $pusto = { param($d) (Test-Path -LiteralPath $d -PathType Container) -and -not @(Get-ChildItem -LiteralPath $d -Force | Where-Object { $_.Name -notin '.claude', '.DS_Store' }) }
+            $prompt = ''
+            $nov = ''
+            $P = $null
+            if (Test-Path (Join-Path $dataDir 'gotovo')) {  # метод уже стоял: последний проект
+                $last = Get-ChildItem -LiteralPath $S.Work -Directory -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending |
+                    Where-Object { Test-Path (Join-Path $_.FullName 'CLAUDE.md') } | Select-Object -First 1
+                if ($last) { $P = $last.FullName } else { $P = $S.Work }
             } else {
-                Say '⚠️ Claude закрылся раньше, чем закончил знакомство. Ничего не потеряно: вставьте в терминал строку ниже. На вопросе про папку выберите Yes, I trust this folder: сначала стрелка вниз, потом Enter.'
-                Say '  cd ~\vibecoding; claude Начнём'
+                $zf = Join-Path $dataDir 'zdes'
+                if (Test-Path $zf) { $P = (Get-Content -LiteralPath $zf -Raw -Encoding UTF8).Trim() }
+                if (-not $P -or -not ((-not (Test-Path -LiteralPath $P)) -or (& $pusto $P))) {
+                    $P = Join-Path $S.Work 'moe-delo'
+                    $i = 2
+                    while ((Test-Path -LiteralPath $P) -and -not (& $pusto $P)) { $P = Join-Path $S.Work "moe-delo-$i"; $i++ }
+                }
+                New-Item -ItemType Directory -Force -Path $P, $dataDir | Out-Null
+                if (-not (Test-Path -LiteralPath $P)) { Stop-Install "Не создал папку $P." 'запустите установку ещё раз.' }
+                $nov = (Resolve-Path -LiteralPath $P).Path
+                [IO.File]::WriteAllText($zf, (& $u $nov), (New-Object System.Text.UTF8Encoding $false))
+                $prompt = $S.Fraza
+            }
+
+            # Без экранов первого запуска: тема по умолчанию; доверие — только пустой папке, которую установщик завёл сам.
+            # Claude на Windows пишет путь папки с прямыми слешами; на всякий случай — и в виде Windows.
+            $cj = Join-Path $S.Home '.claude.json'
+            if ($env:CLAUDE_CONFIG_DIR) { $cj = Join-Path $env:CLAUDE_CONFIG_DIR '.claude.json' }
+            $tmp = Join-Path ([IO.Path]::GetTempPath()) 'metod-claude-json.py'
+            Set-Content -Path $tmp -Value $S.PyJson -Encoding ASCII
+            $folders = @()
+            if ($nov) { $folders = @((& $u $nov), $nov) }
+            $global:LASTEXITCODE = 1
+            $null = & $python -I $tmp $cj @folders 2>&1
+            if ($LASTEXITCODE -ne 0) { Say '⚠️ Claude может спросить про тему и папку: нажмите Enter (на вопросе про папку — Yes, I trust this folder).' }
+            Remove-Item $tmp -ErrorAction SilentlyContinue
+
+            $name = Split-Path $P -Leaf
+            $opened = $false
+            if ($S.NoRun) {
+                Say '✅ Подготовка закончена. Claude не запускаю: это проверочный запуск.'
+            } else {
+                # Есть приложение Claude — работа дальше в нём: новый чат сразу в папке проекта, первое сообщение уже вписано.
+                # Приложение само спросит подтвердить папку и не отправит сообщение без Enter. Нет ссылки claude:// — нет приложения.
+                if (Test-Path 'Registry::HKEY_CLASSES_ROOT\claude') {
+                    try {
+                        $url = 'claude://code/new?folder=' + [uri]::EscapeDataString($P)
+                        if ($prompt) { $url += '&q=' + [uri]::EscapeDataString($prompt) }
+                        Start-Process $url -ErrorAction Stop
+                        $opened = $true
+                    } catch { Say "⚠️ Приложение Claude не открылось: $($_.Exception.Message)" }
+                }
+                if ($opened) {
+                    Say '✅ Готово: открылось приложение Claude в папке проекта — подтвердите папку и нажмите Enter'
+                    $again = $prompt
+                    if (-not $again) { $again = 'привет' }
+                    Say "   Чат не открылся — в приложении Claude, раздел Code: новый сеанс (New session), папка vibecoding → ${name}, написать «${again}»"
+                } else {
+                    # Приложения нет — Claude в этом окне, в папке проекта; нет входа — сначала вход
+                    Say '⏳ Открываю Claude здесь, в этом окне'
+                    $global:LASTEXITCODE = 1
+                    $null = & $S.Claude auth status 2>&1
+                    if ($LASTEXITCODE -ne 0) {
+                        Say '⏳ Сейчас откроется браузер: войдите в Claude своей подпиской'
+                        & $S.Claude auth login
+                        if ($LASTEXITCODE -ne 0) { Stop-Install 'Вход в Claude не прошёл.' 'запустите установку ещё раз.' }
+                    }
+                    Say '✅ Готово: открываю Claude в папке проекта'
+                    Set-Location -LiteralPath $P
+                    if ($prompt) { & $S.Claude $prompt } else { & $S.Claude }
+                }
             }
         }
+
         $global:LASTEXITCODE = [int]$bad
     } catch {
         if ($_.Exception.Message -ne 'METHOD_STOP') {
