@@ -184,7 +184,8 @@ jobs:
           [IO.File]::WriteAllText($cm, $with)
           $sf = Join-Path $env:USERPROFILE '.claude\settings.json'
           $before = (Get-FileHash $sf -Algorithm SHA256).Hash
-          $out = Get-Content install.ps1 -Raw -Encoding UTF8 | Invoke-Expression *>&1 | Out-String
+          # A separate process with its whole output read, like Claude's own tool runs it (Out-Host lines go to stdout there)
+          $out = powershell -NoProfile -ExecutionPolicy Bypass -Command 'Get-Content install.ps1 -Raw -Encoding UTF8 | Invoke-Expression' 2>&1 | Out-String
           $out
           if ([IO.File]::ReadAllText($cm) -ne $own) { 'the install did not remove the block or changed own lines'; exit 1 }
           if (-not (Get-ChildItem (Split-Path $cm) -Filter 'CLAUDE.md.bak-korobeinikov-*')) { 'no backup of CLAUDE.md'; exit 1 }
