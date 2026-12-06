@@ -190,18 +190,18 @@ jobs:
           if (-not (Get-ChildItem (Split-Path $cm) -Filter 'CLAUDE.md.bak-korobeinikov-*')) { 'no backup of CLAUDE.md'; exit 1 }
           Remove-Item (Join-Path (Split-Path $cm) 'CLAUDE.md.bak-korobeinikov-*') -ErrorAction SilentlyContinue
           # "BAZOVYI METOD ... ubran" line is printed
-          if ($out -notmatch 'БАЗОВЫЙ МЕТОД') { 'no base method line'; exit 1 }
+          if ($out -notmatch '\u0411\u0410\u0417\u041e\u0412\u042b\u0419 \u041c\u0415\u0422\u041e\u0414') { 'no base method line'; exit 1 }
           # The settings are not asked again and not changed
           if ((Get-FileHash $sf -Algorithm SHA256).Hash -ne $before) { 'the second install changed the settings'; exit 1 }
           # No settings block for Claude, no ask for "yes", no old warning
-          if ($out -cmatch 'НАСТРОЙКИ:') { 'the old settings block is back'; exit 1 }
-          if ($out -match 'предложи человеку убрать') { 'the install asks Claude to offer removal'; exit 1 }
+          if ($out -cmatch '\u041d\u0410\u0421\u0422\u0420\u041e\u0419\u041a\u0418:') { 'the old settings block is back'; exit 1 }
+          if ($out -match '\u043f\u0440\u0435\u0434\u043b\u043e\u0436\u0438 \u0447\u0435\u043b\u043e\u0432\u0435\u043a\u0443 \u0443\u0431\u0440\u0430\u0442\u044c') { 'the install asks Claude to offer removal'; exit 1 }
           # Russian words as regex escapes: this script stays ASCII. "Stavlyu Claude" = it tried to install Claude
-          if ($out -match 'Ставлю Claude') { 'inside Claude the install must not install Claude'; exit 1 }
+          if ($out -match '\u0421\u0442\u0430\u0432\u043b\u044e Claude') { 'inside Claude the install must not install Claude'; exit 1 }
           # Quiet: the check prints only broken lines
           if ($out.Contains([string][char]0x274C)) { 'a broken line in the output'; exit 1 }
           # "ITOG: [ok]" - everything installed and checked, the result for Claude is there
-          if ($out -notmatch 'ИТОГ: ✅') { 'no ok result line'; exit 1 }
+          if ($out -notmatch '\u0418\u0422\u041e\u0413: \u2705') { 'no ok result line'; exit 1 }
           exit 0
 
       - name: Чат установки - проект в папке moe-delo из вывода подготовки, затем второй проект из другой папки
@@ -215,7 +215,7 @@ jobs:
           $out = powershell -NoProfile -ExecutionPolicy Bypass -Command 'Get-Content install.ps1 -Raw -Encoding UTF8 | Invoke-Expression' 2>&1 | Out-String
           $out
           # No link: the open version installs everything without one, and no access line reaches Claude
-          if ($out -cmatch 'ДОСТУП:') { 'an access line without a link'; exit 1 }
+          if ($out -cmatch '\u0414\u041e\u0421\u0422\u0423\u041f:') { 'an access line without a link'; exit 1 }
           # Paths for the next steps, like Claude reads them: BASH, PY, PROVODNIK, DANNYE
           $P = -join [char[]](0x41F, 0x420, 0x41E, 0x412, 0x41E, 0x414, 0x41D, 0x418, 0x41A)
           $D = -join [char[]](0x414, 0x410, 0x41D, 0x41D, 0x42B, 0x415)
@@ -228,10 +228,10 @@ jobs:
           # The first session in the installer folder: the start hook says "after the installer"; in another folder it does not
           $env:CLAUDE_PROJECT_DIR = $moe
           $hook = & $m['BASH'] ($env:CLAUDE_PLUGIN_ROOT + '/hooks/session-start.sh') 2>&1 | Out-String
-          if ($hook -notmatch 'после установщика') { $hook; 'the hook does not know the installer folder'; exit 1 }
+          if ($hook -notmatch '\u043f\u043e\u0441\u043b\u0435 \u0443\u0441\u0442\u0430\u043d\u043e\u0432\u0449\u0438\u043a\u0430') { $hook; 'the hook does not know the installer folder'; exit 1 }
           $env:CLAUDE_PROJECT_DIR = $env:USERPROFILE
           $hook = & $m['BASH'] ($env:CLAUDE_PLUGIN_ROOT + '/hooks/session-start.sh') 2>&1 | Out-String
-          if ($hook -match 'после установщика') { 'the installer mark works in another folder'; exit 1 }
+          if ($hook -match '\u043f\u043e\u0441\u043b\u0435 \u0443\u0441\u0442\u0430\u043d\u043e\u0432\u0449\u0438\u043a\u0430') { 'the installer mark works in another folder'; exit 1 }
           # The project in the installer folder, run from it, as Claude does: the name is Russian, the letters must survive
           $title = (-join [char[]](0x41A, 0x43E, 0x444, 0x435, 0x439, 0x43D, 0x44F)) + ' Zerno'
           Push-Location $moe
@@ -246,7 +246,7 @@ jobs:
           foreach ($f in 'sprosit-zadachu', 'zadacha', 'zdes') {
               if (Test-Path (Join-Path $m[$D] $f)) { 'an extra mark after the project in the installer folder: ' + $f; exit 1 }
           }
-          if ($pr -notmatch 'уже в папке проекта') { 'no "already in the project folder" line'; exit 1 }
+          if ($pr -notmatch '\u0443\u0436\u0435 \u0432 \u043f\u0430\u043f\u043a\u0435 \u043f\u0440\u043e\u0435\u043a\u0442\u0430') { 'no "already in the project folder" line'; exit 1 }
           # A second project, run from another folder: the next session is asked for the task and knows it
           & $m['BASH'] $m['PY'] ($m[$P] + '/novyi_proekt.py') kofeynya-zerno $title 'kofe s soboy' --data $m[$D] --zadacha 'uchet prodazh'
           if ($LASTEXITCODE -ne 0) { 'novyi_proekt.py failed for the second project'; exit 1 }
